@@ -1,37 +1,123 @@
+
 <!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#111111">
+  <meta name="description" content="WANXZYY Smart VBR Video Converter">
   <title>WANXZYY Smart VBR</title>
+
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./style.css">
 </head>
+
 <body>
   <main class="app">
-    <header><div class="brand">W</div><div><p class="eyebrow">WANXZYY STUDIO</p><h1>Smart VBR</h1><p class="sub">Video converter sederhana untuk browser.</p></div></header>
+    <header>
+      <div class="brand">W</div>
+      <div>
+        <p class="eyebrow">WANXZYY STUDIO</p>
+        <h1>Smart VBR</h1>
+        <p class="sub">Video converter sederhana untuk browser.</p>
+      </div>
+    </header>
+
     <section class="panel">
-      <label class="file-label" for="file">Pilih video MP4 / MOV</label>
-      <input id="file" type="file" accept="video/mp4,video/quicktime,video/webm">
+      <label class="file-label" for="file">
+        Pilih video MP4 / MOV
+      </label>
+
+      <input
+        id="file"
+        type="file"
+        accept="video/mp4,video/quicktime,video/webm"
+      >
+
       <video id="preview" controls playsinline></video>
+
       <div class="settings">
-        <label>Resolusi
-          <select id="resolution"><option value="source">Ikuti video asli</option><option value="1080">1080p</option><option value="720">720p</option></select>
+        <label>
+          Resolusi
+          <select id="resolution">
+            <option value="source">Ikuti video asli</option>
+            <option value="1080">1080p</option>
+            <option value="720">720p</option>
+          </select>
         </label>
-        <label>FPS
-          <select id="fps"><option value="source">Ikuti video asli</option><option value="60">60 FPS</option><option value="30">30 FPS</option></select>
+
+        <label>
+          FPS
+          <select id="fps">
+            <option value="source">Ikuti video asli</option>
+            <option value="60">60 FPS</option>
+            <option value="30">30 FPS</option>
+          </select>
         </label>
-        <label>Kualitas
-          <select id="quality"><option value="high">Tinggi</option><option value="balanced" selected>Seimbang</option><option value="small">Ukuran lebih kecil</option></select>
+
+        <label>
+          Kualitas
+          <select id="quality">
+            <option value="high">Tinggi</option>
+            <option value="balanced" selected>Seimbang</option>
+            <option value="small">Ukuran lebih kecil</option>
+          </select>
         </label>
       </div>
-      <button id="export" disabled>Ekspor video</button>
-      <div class="status" id="status">Pilih video untuk memulai.</div>
-      <a id="download" hidden>Download hasil video</a>
+
+      <button id="export" disabled>
+        Ekspor video
+      </button>
+
+      <div class="status" id="status">
+        Pilih video untuk memulai.
+      </div>
+
+      <a id="download" hidden>
+        Download hasil video
+      </a>
     </section>
-    <p class="note">Pemrosesan memakai encoder bawaan browser. Hasil dan dukungan format bergantung pada perangkat serta browser. Aplikasi ini tidak menjamin bitrate minimum atau maksimum per frame.</p>
+
+    <p class="note">
+      Pemrosesan memakai encoder bawaan browser.
+      Hasil dan dukungan format bergantung pada perangkat
+      serta browser. Aplikasi ini tidak menjamin bitrate
+      minimum atau maksimum per frame.
+    </p>
   </main>
-  <script src="./app.js"></script>
+
+  <script>
+    (async () => {
+      try {
+        if ('serviceWorker' in navigator) {
+          const registrations =
+            await navigator.serviceWorker.getRegistrations();
+
+          await Promise.all(
+            registrations.map(reg => reg.unregister())
+          );
+        }
+
+        if ('caches' in window) {
+          const keys = await caches.keys();
+
+          await Promise.all(
+            keys.map(key => caches.delete(key))
+          );
+        }
+      } catch (error) {
+        console.warn('Cache cleanup:', error);
+      }
+
+      const script = document.createElement('script');
+      script.src = './app.js?v=20261218-3';
+      script.onerror = () => {
+        document.querySelector('#status').textContent =
+          'Gagal memuat app.js. Periksa deployment GitHub Pages.';
+      };
+
+      document.body.appendChild(script);
+    })();
+  </script>
 </body>
 </html>
