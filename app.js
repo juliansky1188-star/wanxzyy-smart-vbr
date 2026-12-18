@@ -1,65 +1,117 @@
-import { Input, BlobSource, Output, Mp4OutputFormat, BufferTarget, Conversion, Quality, ALL_FORMATS } from 'https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm';
-
-const $ = id => document.getElementById(id);
-const fileInput = $('videoFile');
-const startBtn = $('startBtn');
+const fileInput = document.querySelector('#file');
+const preview = document.querySelector('#preview');
+const exportButton = document.querySelector('#export');
+const statusBox = document.querySelector('#status');
+const downloadLink = document.querySelector('#download');
 let selectedFile = null;
-let outputUrl = null;
+let sourceUrl = null;
+let resultUrl = null;
 
 fileInput.addEventListener('change', () => {
   selectedFile = fileInput.files?.[0] || null;
-  $('fileInfo').textContent = selectedFile
-    ? `${selectedFile.name} · ${(selectedFile.size / 1048576).toFixed(2)} MB`
-    : 'Belum ada video dipilih.';
-  startBtn.disabled = !selectedFile;
-  $('status').textContent = selectedFile ? 'Video siap diproses.' : 'Pilih video untuk memulai.';
-  $('downloadLink').classList.add('hidden');
-  if (outputUrl) URL.revokeObjectURL(outputUrl);
+  downloadLink.hidden = true;
+  if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+  if (resultUrl) URL.revokeObjectURL(resultUrl);
+  resultUrl = null;
+  if (!selectedFile) {
+    exportButton.disabled = true;
+    statusBox.textContent = 'Pilih video untuk memulai.';
+    return;
+  }
+  sourceUrl = URL.createObjectURL(selectedFile);
+  preview.src = sourceUrl;
+  exportButton.disabled = false;
+  statusBox.textContent = `Video dipilih: ${selectedFile.name}`;
 });
 
-startBtn.addEventListener('click', async () => {
+function waitForEvent(target, eventName) {
+  return new Promise((resolve, reject) => {
+    target.addEventListener(eventName, resolve, { once: true });
+    target.addEventListener('error', () => reject(new Error('Gagal membaca video sumber.')), { once: true });
+  });
+}
+
+exportButton.addEventListener('click', async () => {
   if (!selectedFile) return;
-  startBtn.disabled = true;
-  $('status').textContent = 'Membaca video dan menyiapkan encoder…';
-  $('progressBar').style.width = '0%';
+  if (!('MediaRecorder' in window)) {
+    statusBox.textContent = 'Browser ini belum mendukung MediaRecorder.';
+    return;
+  }
+  exportButton.disabled = true;
+  downloadLink.hidden = true;
+  statusBox.textContent = 'Menyiapkan video...';
+  let captureStream;
   try {
-    const input = new Input({ source: new BlobSource(selectedFile), formats: ALL_FORMATS });
-    const target = new BufferTarget();
-    const output = new Output({ format: new Mp4OutputFormat(), target });
-    const conversion = await Conversion.init({
-      input,
-      output,
-      video: {
-        codec: 'avc',
-        width: 1080,
-        height: 1920,
-        fit: 'contain',
-        frameRate: 60,
-        bitrate: 42000000,
-        quality: new Quality({ quantizer: 20 })
-      }
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.src = URL.createObjectURL(selectedFile);
+    await waitForEvent(video, 'loadedmetadata');
+    const resolution = document.querySelector('#resolution').value;
+    const fpsChoice = document.querySelector('#fps').value;
+    const quality = document.querySelector('#quality').value;
+    const sourceWidth = video.videoWidth;
+    const sourceHeight = video.videoHeight;
+    let width = sourceWidth, height = sourceHeight;
+    if (resolution !== 'source') {
+      const targetHeight = Number(resolution);
+      const scale = Math.min(1, targetHeight / sourceHeight);
+      width = Math.round(sourceWidth * scale / 2) * 2;
+      height = Math.round(sourceHeight * scale / 2) * 2;
+    }
+    const fps = fpsChoice === 'source' ? 60 : Number(fpsChoice);
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('Canvas tidak tersedia di browser ini.');
+    const stream = canvas.captureStream(fps);
+    const audioStream = video.captureStream ? video.captureStream() : null;
+    if (audioStream) {
+      for (const track of audioStream.getAudioTracks()) stream.addTrack(track);
+    }
+    const mimeCandidates = ['video/mp4;codecs="avc1.42E01E"', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+    const mimeType = mimeCandidates.find(type => MediaRecorder.isTypeSupported(type));
+    if (!mimeType) throw new Error('Browser tidak menemukan format ekspor yang didukung.');
+    const bitrates = { high: 24000000, balanced: 16000000, small: 10000000 };
+    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bitrates[quality] });
+    const chunks = [];
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    const stopped = new Promise((resolve, reject) => {
+      recorder.onstop = resolve;
+      recorder.onerror = () => reject(new Error('Proses perekaman gagal.'));
     });
-    conversion.onProgress = progress => {
-      $('progressBar').style.width = `${Math.max(0, Math.min(100, progress * 100))}%`;
-      $('status').textContent = `Memproses video… ${Math.round(progress * 100)}%`;
+    video.currentTime = 0;
+    await video.play();
+    recorder.start(1000);
+    statusBox.textContent = 'Mengekspor... jangan tutup halaman.';
+    const draw = () => {
+      if (video.ended || video.paused) return;
+      ctx.drawImage(video, 0, 0, width, height);
+      requestAnimationFrame(draw);
     };
-    await conversion.execute();
-    const blob = new Blob([target.buffer], { type: 'video/mp4' });
-    outputUrl = URL.createObjectURL(blob);
-    const link = $('downloadLink');
-    link.href = outputUrl;
-    link.download = `${selectedFile.name.replace(/\.[^.]+$/, '')}-wanxzyy-vbr.mp4`;
-    link.classList.remove('hidden');
-    $('progressBar').style.width = '100%';
-    $('status').textContent = `Selesai · ${(blob.size / 1048576).toFixed(2)} MB`;
+    draw();
+    await new Promise(resolve => video.addEventListener('ended', resolve, { once: true }));
+    recorder.stop();
+    await stopped;
+    stream.getTracks().forEach(track => track.stop());
+    if (resultUrl) URL.revokeObjectURL(resultUrl);
+    const blob = new Blob(chunks, { type: mimeType });
+    resultUrl = URL.createObjectURL(blob);
+    downloadLink.href = resultUrl;
+    const extension = mimeType.includes('mp4') ? 'mp4' : 'webm';
+    downloadLink.download = `WANXZYY-Smart-VBR.${extension}`;
+    downloadLink.textContent = `Download hasil (${(blob.size / 1048576).toFixed(1)} MB)`;
+    downloadLink.hidden = false;
+    statusBox.textContent = 'Ekspor selesai.';
+    URL.revokeObjectURL(video.src);
   } catch (error) {
-    console.error(error);
-    $('status').textContent = `Gagal: ${error?.message || 'Encoder tidak tersedia di browser ini.'}`;
+    statusBox.textContent = `Gagal: ${error.message || 'Terjadi kesalahan saat ekspor.'}`;
   } finally {
-    startBtn.disabled = !selectedFile;
+    exportButton.disabled = false;
   }
 });
 
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }

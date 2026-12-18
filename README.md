@@ -1,25 +1,21 @@
-# WANXZYY Smart VBR v0.3
+# WANXZYY Smart VBR
 
-Prototype web app untuk eksperimen ekspor video H.264 melalui Mediabunny dan WebCodecs.
+Versi sederhana untuk menghindari konflik konfigurasi encoder.
 
-## Isi
-- `index.html` — antarmuka aplikasi
-- `app.js` — alur pemrosesan video
-- `style.css` — tampilan
-- `sw.js` — cache app shell
-- `manifest.webmanifest` — metadata PWA
+## Upload
+Letakkan seluruh isi folder ini langsung di root repository GitHub Pages.
 
-## Cara menjalankan
-Deploy ke HTTPS (misalnya GitHub Pages atau Cloudflare Pages), lalu buka di browser modern. Pilih video MP4/MOV dan tekan Mulai ekspor.
+## Cara pakai
+1. Buka situs melalui HTTPS.
+2. Pilih video.
+3. Pilih resolusi, FPS, dan kualitas.
+4. Tekan Ekspor dan tunggu sampai selesai.
 
 ## Batasan penting
-- Versi ini adalah prototipe, belum diuji di iPhone 13 atau vivo V60.
-- Mediabunny dimuat dari jsDelivr; koneksi internet diperlukan saat modul pertama kali dimuat.
-- WebCodecs dan browser tidak selalu memberi kendali penuh terhadap bitrate/QP setiap frame.
-- `quantizer: 20` adalah konfigurasi kualitas encoder, bukan algoritma custom yang menghitung kompleksitas setiap frame.
-- 42 Mbps adalah target konfigurasi, bukan jaminan batas maksimum mutlak.
-- 15 Mbps adalah referensi lunak, bukan minimum wajib. Encoder dapat menggunakan bitrate lebih rendah untuk adegan sederhana.
-- Output 1080x1920 di konfigurasi awal adalah orientasi portrait. Video landscape mungkin perlu penyesuaian sebelum digunakan.
-- Performa, codec yang tersedia, penggunaan hardware encoder, dan hasil visual berbeda antarperangkat/browser.
-
-Ini belum merupakan VBR controller canggih per-frame. Jangan anggap hasilnya setara encoder profesional sebelum diuji dan dibandingkan.
+- Menggunakan MediaRecorder dan canvas bawaan browser, bukan encoder VBR per-frame khusus.
+- Pilihan kualitas mengatur target `videoBitsPerSecond` (10, 16, atau 24 Mbps); browser dapat mengabaikan atau menyesuaikannya.
+- Audio dicoba diteruskan melalui capture stream; dukungan bergantung browser.
+- Format MP4 atau WebM dipilih berdasarkan dukungan browser. Safari/iOS dan Android dapat memberi hasil berbeda.
+- Ekspor berlangsung secara real-time, sehingga video 1 menit dapat membutuhkan sekitar 1 menit atau lebih.
+- Tidak menjamin CFR sempurna, batas bitrate keras, atau kualitas setara ekspor Alight Motion.
+- Untuk file besar, tab browser dapat kehabisan memori atau dihentikan sistem.
